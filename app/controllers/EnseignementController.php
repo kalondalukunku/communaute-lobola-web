@@ -82,10 +82,29 @@ class EnseignementController extends Controller
 
     public function add_view($enseignementId)
     {
-        $serieId = $_GET['sr'];
-        $sessionId = $_GET['ssd'];
-        $userId = Session::get('membre')['member_id'] ?? Session::get('enseignant')['enseignant_id'];
+        header('Content-Type: application/json; charset=utf-8');
+        $serieId = isset($_GET['sr']) ? (string) $_GET['sr'] : '';
+        $sessionId = isset($_GET['ssd']) ? (string) $_GET['ssd'] : '';
+        $userId = Session::get('membre')['member_id'] ?? Session::get('enseignant')['enseignant_id'] ?? '';
+        if ($enseignementId === '' || $serieId === '' || $sessionId === '' || $userId === '') {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'Paramètres incomplets']);
+            return;
+        }
+        try {
+            $recorded = $this->VuesModel->enregistrerVueUnique(
+                $enseignementId,
+                $sessionId,
+                $serieId,
+                (string) $userId
+            );
+        } catch (Throwable $exception) {
+            error_log('Impossible d’enregistrer la vue: ' . $exception->getMessage());
+            http_response_code(503);
+            echo json_encode(['status' => 'error', 'message' => 'La vue n’a pas pu être enregistrée.']);
+            return;
+        }
 
-        $this->VuesModel->enregistrerVueUnique($enseignementId, $sessionId, $serieId, $userId); 
+        echo json_encode(['status' => 'success', 'recorded' => $recorded]);
     }
 }

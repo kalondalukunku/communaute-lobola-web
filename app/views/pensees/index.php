@@ -111,6 +111,7 @@
     const csrfToken = <?= json_encode($csrfToken, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     const message = document.getElementById('thought-message');
     const baseUrl = <?= json_encode(rtrim(BASE_URL, '/'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    const activeRequests = new Set();
 
     function notify(text, isError = false) {
         message.textContent = text;
@@ -121,14 +122,23 @@
     }
 
     async function request(path) {
-        const response = await fetch(`${baseUrl}/pensees/${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify({})
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'La demande a échoué.');
-        return result;
+        const controller = new AbortController();
+        activeRequests.add(controller);
+        const timeout = window.setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(`${baseUrl}/pensees/${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                body: JSON.stringify({}),
+                signal: controller.signal
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'La demande a échoué.');
+            return result;
+        } finally {
+            window.clearTimeout(timeout);
+            activeRequests.delete(controller);
+        }
     }
 
     function updateToggle(button, active, activeText, inactiveText, icon) {
@@ -188,6 +198,11 @@
         } finally {
             button.disabled = false;
         }
+    });
+
+    window.addEventListener('pagehide', () => {
+        activeRequests.forEach((controller) => controller.abort());
+        activeRequests.clear();
     });
 })();
 </script>

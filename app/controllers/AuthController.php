@@ -22,101 +22,104 @@ class AuthController extends Controller {
         $this->sendEmailModel = new SendMail();
     }
 
-    public function index() 
-    {
-        Utils::redirect('/');
-    }
+    // public function index() 
+    // {
+    //     Utils::redirect('/');
+    // }
 
     public function uatvt($membreId) 
     {
         Session::start();
-        $cacheKey = 'user_activation';
-        // if (Session::isLogged('user')) Utils::redirect('/');
-        if(isset($_GET['tk'])){
-            $tokenId = $_GET['tk'];
+        $tokenId = isset($_GET['tk']) && is_string($_GET['tk']) ? trim($_GET['tk']) : '';
+        $Membre = $this->MembreModel->findByMemberId($membreId);
+        $tokenDb = $tokenId !== '' ? $this->TokensModel->find($membreId, $tokenId) : false;
 
-            $Membre = $this->MembreModel->findByMemberId($membreId);
-            $tokenDb = $this->TokensModel->find($membreId, $tokenId);
+        $tokenIsValid = $Membre
+            && $tokenDb
+            && $tokenDb->token_id === $tokenId
+            && $tokenDb->user_id === $membreId
+            && $tokenDb->user_type === 'membre'
+            && in_array($tokenDb->objectif, ['auth', null], true)
+            && $Membre->token === $tokenDb->token
+            && $tokenDb->status === ARRAY_STATUS_TOKEN[1]
+            && !empty($tokenDb->expired_at)
+            && !Utils::isTokenExpired($tokenDb->expired_at);
 
-            if(!$Membre || !$tokenDb || $tokenDb->token_id !== $tokenId || $tokenDb->user_id !== $membreId || $Membre->token !== $tokenDb->token || $tokenDb->status !== ARRAY_STATUS_TOKEN[1] || Utils::isTokenExpired($tokenDb->expired_at)) 
-            {
-                Session::setFlash('error', "Lien d'activation invalide ou expiré.");
-                Utils::redirect('/login');
-            }
-
-            $data = [
-                'membre' => $Membre,
-            ];
-
-            if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cllil_membre_updt_pswd']))
-            {
-                $pswd = Utils::sanitize(trim($_POST['pswd'] ?? ''));
-                $confirm_pswd = Utils::sanitize(trim($_POST['confirm_pswd'] ?? ''));
-
-                if(!$pswd || !$confirm_pswd)
-                {
-                    Session::setFlash('error', 'Remplissez correctement le formulaire.');
-                    $this->view('auth/uatvt',  $data);
-                    return;
-                }
-
-                if(strlen($pswd) < 8)
-                {
-                    Session::setFlash('error', 'Le mot de passe doit contenir au moins 8 caractères.');
-                    $this->view('auth/uatvt',  $data);
-                    return;
-                }
-
-                if($pswd !== $confirm_pswd)
-                {
-                    Session::setFlash('error', 'Les 2 mots de passe ne se correspondent pas.');
-                    $this->view('auth/uatvt',  $data);
-                    return;
-                }
-
-                if(password_verify($pswd, $Membre->pswd))
-                {
-                    Session::setFlash('error', 'Le nouveau mot de passe doit être différent de l\'ancien.');
-                    $this->view('auth/uatvt',  $data);
-                    return;
-                }
-
-                $hashedPassword = password_hash($pswd, PASSWORD_ARGON2I);
-
-                $dataUpdateMembre = [
-                    'status'        => ARRAY_STATUS_MEMBER[2],
-                    'pswd'          => $hashedPassword,
-                    'token'         => null,
-                    'member_id'     => $membreId
-                ];
-
-                $dataUpdateToken = [
-                    'token_id'  => $tokenDb->token_id,
-                    'token'     => NULL,
-                    'status'    => ARRAY_STATUS_TOKEN[0], // utilisé
-                ];
-
-                if($this->MembreModel->update($dataUpdateMembre, 'member_id') && 
-                   $this->TokensModel->update($dataUpdateToken, 'token_id'))
-                {
-                    // $MembreLog = $this->MembreModel->findByMemberId($membreId);
-                    // Session::set('membre', $MembreLog);
-                    Session::setFlash('success', 'Mot de passe mis à jour avec succès. Vous pouvez maintenant vous connecter.');
-                    Utils::redirect('../../login');
-                }
-                else {
-                    Session::setFlash('error', "Une erreur est survenue lors de la mise à jour du mot de passe. Veuillez réessayez plutard.");
-                    $this->view('auth/uatvt',  $data);
-                    return;
-                }
-            
-            }
-        } else {
-            Session::setFlash('error', "Lien d'activation invalide.");
-            Utils::redirect('/');
+        if (!$tokenIsValid) {
+            Session::setFlash('error', "Lien de définition du mot de passe invalide ou expiré.");
+            Utils::redirect('/login');
+            return;
         }
 
-        $this->view('auth/uatvt');
+        $data = [
+            'membre' => $Membre,
+            'tokenDb' => $tokenDb,
+        ];
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cllil_membre_updt_pswd'])) {
+            $pswd = trim($_POST['pswd'] ?? '');
+            $confirmPswd = trim($_POST['confirm_pswd'] ?? '');
+
+            if ($pswd === '' || $confirmPswd === '') {
+                Session::setFlash('error', 'Remplissez correctement le formulaire.');
+                $this->view('auth/uatvt', $data);
+                return;
+            }
+
+            if (strlen($pswd) < 8) {
+                Session::setFlash('error', 'Le mot de passe doit contenir au moins 8 caractères.');
+                $this->view('auth/uatvt', $data);
+                return;
+            }
+
+            if ($pswd !== $confirmPswd) {
+                Session::setFlash('error', 'Les 2 mots de passe ne se correspondent pas.');
+                $this->view('auth/uatvt', $data);
+                return;
+            }
+
+            if (password_verify($pswd, $Membre->pswd)) {
+                Session::setFlash('error', 'Le nouveau mot de passe doit être différent de l’ancien.');
+                $this->view('auth/uatvt', $data);
+                return;
+            }
+
+            $database = $this->MembreModel->db;
+            $database->beginTransaction();
+            try {
+                $memberUpdated = $this->MembreModel->update([
+                    'status' => ARRAY_STATUS_MEMBER[2],
+                    'pswd' => password_hash($pswd, PASSWORD_ARGON2I),
+                    'token' => null,
+                    'member_id' => $membreId,
+                ], 'member_id');
+                $tokenUpdated = $this->TokensModel->update([
+                    'token_id' => $tokenDb->token_id,
+                    'token' => null,
+                    'status' => ARRAY_STATUS_TOKEN[0],
+                ], 'token_id');
+
+                if (!$memberUpdated || !$tokenUpdated) {
+                    throw new RuntimeException('Impossible de finaliser la définition du mot de passe.');
+                }
+
+                $database->commit();
+            } catch (Throwable $exception) {
+                if ($database->inTransaction()) {
+                    $database->rollBack();
+                }
+                error_log('Member password setup failed: ' . $exception->getMessage());
+                Session::setFlash('error', "Une erreur est survenue lors de la mise à jour du mot de passe. Veuillez réessayer.");
+                $this->view('auth/uatvt', $data);
+                return;
+            }
+
+            Session::setFlash('success', 'Mot de passe mis à jour avec succès. Vous pouvez maintenant vous connecter.');
+            Utils::redirect('../../login');
+            return;
+        }
+
+        $this->view('auth/uatvt', $data);
     }
 
     public function uatvtdm($adminId) 

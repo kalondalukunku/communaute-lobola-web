@@ -18,7 +18,7 @@
 
         <!-- Formulaire -->
         <div class="glass-card rounded-3xl p-8 md:p-10">
-            <form method="post" id="loginForm" class="space-y-6">
+            <form method="post" action="?tk=<?= htmlspecialchars(rawurlencode($tokenDb->token_id), ENT_QUOTES, 'UTF-8') ?>" id="loginForm" class="space-y-6">
 
                 <div class="input-group">
                     <div class="flex justify-between items-center mb-1.5">

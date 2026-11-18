@@ -31,10 +31,9 @@ class HomeController extends Controller {
         Auth::requireLogin(['membre','enseignant']);
 
         $dbCategories = $this->CategoryModel->all();
-        $allSessions = $this->SessionModel->all();
         $MaatId = $dbCategories[1]->category_id;
         $BolokeleId = $dbCategories[0]->category_id;
-        $lastSession = end($allSessions);
+        $lastSession = $this->SessionModel->latest();
         $SeriesAlwaysOn = null;
 
         $inSession = Helper::isTodayInSession($lastSession->date_debut, $lastSession->date_fin); 

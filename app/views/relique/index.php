@@ -200,5 +200,63 @@
 
     </div>
 
+    <section class="w-[80%] mx-auto mt-12 mb-20">
+        <div class="bg-paper color-border rounded-[2rem] p-6 md:p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute -bottom-12 -right-12 w-32 h-32 bg-primary/5 blur-[50px] rounded-full"></div>
+            <div class="relative z-10">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="w-10 h-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                        <i class="fa-solid fa-hotel text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold font-serif text-white">Exemples d’hôtels</h3>
+                        <p class="text-[10px] uppercase tracking-widest text-gray-500 font-bold">Photos et visite vidéo</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <?php for ($hotelPhoto = 1; $hotelPhoto <= 3; $hotelPhoto++): ?>
+                        <a href="<?= ASSETS ?>ressources/hotels/<?= $hotelPhoto ?>.jpg"
+                           target="_blank" rel="noopener noreferrer"
+                           class="group block overflow-hidden rounded-2xl border border-white/10 bg-white/5">
+                            <img src="<?= ASSETS ?>ressources/hotels/<?= $hotelPhoto ?>.jpg"
+                                 alt="Exemple d’hôtel <?= $hotelPhoto ?>"
+                                 loading="lazy"
+                                 class="aspect-video w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                        </a>
+                    <?php endfor; ?>
+
+                    <?php if (!empty($hotelVideo)): ?>
+                        <div class="overflow-hidden rounded-2xl border border-white/10 bg-black">
+                            <video class="hotel-muted-video aspect-video w-full object-cover"
+                                   muted autoplay loop playsinline disablepictureinpicture
+                                   aria-label="Exemple vidéo d’un hôtel, sans son">
+                                <source src="<?= htmlspecialchars($hotelVideo, ENT_QUOTES, 'UTF-8') ?>">
+                                Votre navigateur ne prend pas en charge la lecture vidéo.
+                            </video>
+                        </div>
+                    <?php else: ?>
+                        <div class="aspect-video rounded-2xl border border-dashed border-white/15 bg-white/5 flex items-center justify-center p-5 text-center">
+                            <p class="text-xs text-gray-400">La vidéo muette apparaîtra ici lorsqu’elle sera ajoutée au dossier des hôtels.</p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </section>
+
+<script>
+    document.querySelectorAll('.hotel-muted-video').forEach((video) => {
+        const keepVideoMuted = () => {
+            video.muted = true;
+            video.volume = 0;
+        };
+
+        video.addEventListener('volumechange', keepVideoMuted);
+        video.addEventListener('play', keepVideoMuted);
+        keepVideoMuted();
+    });
+</script>
+
 <script src="<?= ASSETS ?>js/modules/player.js?v=<?= APP_VERSION ?>"></script>
 <?php include APP_PATH . 'views/layouts/footer.php'; ?>

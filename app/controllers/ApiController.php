@@ -64,6 +64,19 @@ class ApiController extends Controller {
 
         set_time_limit(0);
 
+        $lockDirectory = BASE_PATH . 'storage';
+        $lockPath = $lockDirectory . DIRECTORY_SEPARATOR . 'database-backup.lock';
+        $lock = @fopen($lockPath, 'c');
+        if ($lock === false) {
+            $respond(500, ['status' => 'error', 'message' => 'Impossible de verrouiller la sauvegarde.']);
+            return;
+        }
+        if (!flock($lock, LOCK_EX | LOCK_NB)) {
+            fclose($lock);
+            $respond(409, ['status' => 'error', 'message' => 'Une sauvegarde est déjà en cours.']);
+            return;
+        }
+
         $backupDirectory = BASE_PATH . 'storage/backups';
         if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0750, true) && !is_dir($backupDirectory)) {
             error_log('Database backup failed: unable to create the backup directory.');
@@ -195,6 +208,12 @@ class ApiController extends Controller {
             if (!rename($temporaryPath, $filePath)) {
                 throw new RuntimeException('Unable to finalize the database backup.');
             }
+            if (isset($lock) && is_resource($lock)) {
+                fflush($lock);
+                flock($lock, LOCK_UN);
+                fclose($lock);
+                $lock = null;
+            }
 
             $respond(200, [
                 'status' => 'success',
@@ -207,6 +226,12 @@ class ApiController extends Controller {
             }
             if (is_resource($file)) {
                 fclose($file);
+            }
+            if (isset($lock) && is_resource($lock)) {
+                fflush($lock);
+                flock($lock, LOCK_UN);
+                fclose($lock);
+                $lock = null;
             }
             if (is_file($temporaryPath)) {
                 unlink($temporaryPath);

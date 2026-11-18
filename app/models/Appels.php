@@ -5,10 +5,14 @@ class Appels extends Model {
 
     public function insert(array $datas)
     {
-        $keys = array_keys($datas);
-        $query = "INSERT INTO $this->table (". implode(", ", $keys) .") VALUES(:". implode(", :", $keys) .") ON DUPLICATE KEY UPDATE is_live = :status";
-        $q = $this->db->prepare($query);
-        return $q->execute($datas);
+        $query = "INSERT INTO {$this->table} (appel_id, is_live)
+                  VALUES (:appel_id, :is_live)
+                  ON DUPLICATE KEY UPDATE is_live = VALUES(is_live)";
+        $statement = $this->db->prepare($query);
+        return $statement->execute([
+            'appel_id' => $datas['appel_id'],
+            'is_live' => $datas['is_live'],
+        ]);
     }
 
     public function getLiveStatus()

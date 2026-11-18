@@ -1,11 +1,17 @@
 function submitToggle(checkbox) {
   const id = checkbox.dataset.es;
   const sessionId = checkbox.dataset.ss;
+  if (checkbox.dataset.submitting === "true") return;
+  checkbox.dataset.submitting = "true";
+  checkbox.disabled = true;
 
   const url = `/api/enseignement_state_view/${id}?ssd=${sessionId}`;
 
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10000);
   fetch(url, {
     method: "GET",
+    signal: controller.signal,
     headers: {
       "X-Requested-With": "XMLHttpRequest",
       Accept: "application/json",
@@ -49,19 +55,30 @@ function submitToggle(checkbox) {
       console.error("Erreur de communication :", error);
       alert("Impossible de joindre le serveur.");
       checkbox.checked = !checkbox.checked;
+    })
+    .finally(() => {
+      window.clearTimeout(timeout);
+      delete checkbox.dataset.submitting;
+      checkbox.disabled = false;
     });
 }
 
 function submitToggle2(checkbox) {
   const id = checkbox.dataset.id;
   const sessionId = checkbox.dataset.ss;
+  if (checkbox.dataset.submitting === "true") return;
+  checkbox.dataset.submitting = "true";
+  checkbox.disabled = true;
 
   const url = `/api/enseignement_state_view_2/${id}?ssd=${sessionId}`;
 
   console.log(id, sessionId, url);
 
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 10000);
   fetch(url, {
     method: "GET",
+    signal: controller.signal,
     headers: {
       "X-Requested-With": "XMLHttpRequest",
       Accept: "application/json",
@@ -105,16 +122,29 @@ function submitToggle2(checkbox) {
       console.error("Erreur de communication :", error);
       alert("Impossible de joindre le serveur.");
       checkbox.checked = !checkbox.checked;
+    })
+    .finally(() => {
+      window.clearTimeout(timeout);
+      delete checkbox.dataset.submitting;
+      checkbox.disabled = false;
     });
 }
 
 function refreshCards() {
   const cardsContainer = document.getElementById("cards");
   if (!cardsContainer) return;
+  if (refreshCards.controller) {
+    refreshCards.controller.abort();
+  }
+  refreshCards.controller = new AbortController();
+  const timeout = window.setTimeout(() => refreshCards.controller.abort(), 10000);
 
   cardsContainer.style.opacity = "0.5"; // Feedback visuel
 
-  fetch(window.location.href)
+  fetch(window.location.href, {
+    signal: refreshCards.controller.signal,
+    headers: { "X-Requested-With": "XMLHttpRequest" },
+  })
     .then((response) => response.text())
     .then((html) => {
       const parser = new DOMParser();
@@ -127,7 +157,13 @@ function refreshCards() {
       cardsContainer.style.opacity = "1";
     })
     .catch((err) => {
-      console.error("Erreur lors du rafraîchissement :", err);
+      if (err.name !== "AbortError") {
+        console.error("Erreur lors du rafraîchissement :", err);
+      }
       cardsContainer.style.opacity = "1";
+    })
+    .finally(() => {
+      window.clearTimeout(timeout);
+      refreshCards.controller = null;
     });
 }

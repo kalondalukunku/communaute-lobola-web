@@ -13,7 +13,7 @@
                 <img class="w-15 rounded-2xl" src="<?= ASSETS ?>images/logo.jpg" alt="">
             </div>
             <h1 class="text-3xl font-bold text-white tracking-tight">Insérez votre adresse mail</h1>
-            <p class="text-slate-400 mt-2">Un lien de réinitialisation vous sera envoyé</p>
+            <p class="text-slate-400 mt-2">Veuillez saisir votre adresse email pour recevoir le lien de réinitialisation du mot de passe dans votre boîte mail.</p>
         </div>
 
         <!-- Formulaire -->

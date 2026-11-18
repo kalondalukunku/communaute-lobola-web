@@ -72,6 +72,15 @@ class Enseignement extends Model {
         return $stmt->fetchAll(PDO::FETCH_OBJ);
     }
 
+    public function allIds(): array
+    {
+        $stmt = $this->db->query(
+            "SELECT enseignement_id FROM {$this->table} WHERE enseignement_id IS NOT NULL"
+        );
+
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
+    }
+
     public function allWithView($sessionId, $search = null)
     {
         $params = [

@@ -635,20 +635,31 @@ class Membre extends Model {
 
     public function getMemberProgress($member_id, $session_id) 
     {
-        // 1. Compter le total des enseignements actifs
-        $stmtTotal = $this->db->prepare("SELECT COUNT(*) FROM session_teachings WHERE session_id = :session_id AND is_active = '1'");
+        // 1. Compter les enseignements des séries actives dans cette session
+        $stmtTotal = $this->db->prepare("
+            SELECT COUNT(DISTINCT t.enseignement_id)
+            FROM session_series ss
+            INNER JOIN teachings t ON t.serie_id = ss.serie_id
+            WHERE ss.session_id = :session_id
+              AND ss.is_active = '1'
+        ");
         $stmtTotal->execute(['session_id' => $session_id]);
         $totalActive = (int)$stmtTotal->fetchColumn();
 
         if ($totalActive === 0) return 0;
 
-        // 2. Compter les enseignements uniques vus par ce membre
+        // 2. Compter les enseignements vus par ce membre dans ces séries et cette session
         // On utilise DISTINCT au cas où un membre aurait cliqué plusieurs fois sur le même enseignement
         $stmtSeen = $this->db->prepare("
-            SELECT COUNT(DISTINCT enseignement_id) 
-            FROM enseignement_vues
-            WHERE user_id = :mid 
-            AND enseignement_id IN (SELECT enseignement_id FROM session_teachings WHERE session_id = :session_id AND is_active = '1')
+            SELECT COUNT(DISTINCT ev.enseignement_id)
+            FROM enseignement_vues ev
+            INNER JOIN teachings t ON t.enseignement_id = ev.enseignement_id
+            INNER JOIN session_series ss
+                ON ss.serie_id = t.serie_id
+                AND ss.session_id = ev.session_id
+            WHERE ev.user_id = :mid
+              AND ev.session_id = :session_id
+              AND ss.is_active = '1'
         ");
         $stmtSeen->execute(['mid' => $member_id, 'session_id' => $session_id]);
         $totalSeen = (int)$stmtSeen->fetchColumn();
@@ -682,26 +693,24 @@ class Membre extends Model {
         }
 
         try {
-            // Requête 1 : Compte le nombre d'enseignements programmés pour la session
+            // Requête 1 : Compte les enseignements associés à cette session terminée
             $stmtTotal = $this->db->prepare("
-                SELECT COUNT(*) 
-                FROM session_teachings 
+                SELECT COUNT(DISTINCT enseignement_id)
+                FROM session_teachings
                 WHERE session_id = ?
             ");
 
             // Requête 2 : Compte les enseignements vus par le membre pour cette même session
             $stmtSeen = $this->db->prepare("
                 SELECT 
-                    COUNT(DISTINCT ev.enseignement_id) as total_seen,
+                    COUNT(DISTINCT ev.enseignement_id) AS total_seen,
                     MAX(ev.viewed_at) as last_seen_date
                 FROM enseignement_vues ev
+                INNER JOIN session_teachings st
+                    ON st.session_id = ev.session_id
+                    AND st.enseignement_id = ev.enseignement_id
                 WHERE ev.user_id = :member_id
                   AND ev.session_id = :session_id
-                  AND ev.enseignement_id IN (
-                      SELECT enseignement_id 
-                      FROM session_teachings 
-                      WHERE session_id = :session_id
-                  )
             ");
 
             foreach ($finishedSessions as $session) {

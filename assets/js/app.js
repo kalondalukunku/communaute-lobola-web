@@ -5,6 +5,7 @@
 
     window.__lobolaAppInitialized = true;
     const loadingClass = 'page-navigation-loading';
+    let hideLoaderTimeout = null;
 
     function getPageLoader() {
         return document.getElementById('spiritual-loader');
@@ -26,13 +27,17 @@
         if (!loader) {
             return;
         }
+        if (hideLoaderTimeout) {
+            window.clearTimeout(hideLoaderTimeout);
+        }
 
         loader.style.opacity = '0';
         document.body.classList.remove('loading', loadingClass);
-        window.setTimeout(function () {
+        hideLoaderTimeout = window.setTimeout(function () {
             if (!document.body.classList.contains(loadingClass)) {
                 loader.style.display = 'none';
             }
+            hideLoaderTimeout = null;
         }, 700);
     }
 
@@ -163,6 +168,13 @@
             if (event.persisted) {
                 resetSubmitLoadingStates();
                 hidePageLoader();
+            }
+        });
+
+        window.addEventListener('pagehide', function () {
+            if (hideLoaderTimeout) {
+                window.clearTimeout(hideLoaderTimeout);
+                hideLoaderTimeout = null;
             }
         });
 

@@ -2,8 +2,6 @@
 require_once APP_PATH . 'models/Admin.php';
 require_once APP_PATH . 'models/Membre.php';
 require_once APP_PATH . 'models/Session.php';
-require_once APP_PATH . 'models/SessionEnseignement.php';
-require_once APP_PATH . 'models/SerieSession.php';
 require_once APP_PATH . 'models/Enseignement.php';
 require_once APP_PATH . 'models/Livre.php';
 require_once APP_PATH . 'models/Serie.php';
@@ -25,8 +23,6 @@ class AdminController extends Controller
     private $EnseignementModel;
     private $LivreModel;
     private $SessionModel;
-    private $SessionEnseignementModel;
-    private $SerieSessionModel;
     private $SerieModel;
     private $EnseignantModel;
     private $EngagementModel;
@@ -47,9 +43,7 @@ class AdminController extends Controller
         $this->AdminModel = new Admin();
         $this->MembreModel = new Membre();
         $this->SerieModel = new Serie();
-        $this->SerieSessionModel = new SerieSession();
         $this->SessionModel = new Sessions();
-        $this->SessionEnseignementModel = new EnseignementSession();
         $this->EnseignementModel = new Enseignement();
         $this->LivreModel = new Livre();
         $this->EnseignantModel = new Enseignant();
@@ -64,6 +58,62 @@ class AdminController extends Controller
         $this->HistoriqueInitiationModel = new HistoriqueInitiation();
 
         $this->dbCategories = $this->CategoryModel->all();
+    }
+
+    private function createMemberActivationLink(string $memberId, ?string $status = null): string
+    {
+        $tokenId = Utils::generateUuidV4();
+        $token = Utils::generateToken(60);
+        $database = $this->TokensModel->db;
+
+        $database->beginTransaction();
+        try {
+            $revokeTokens = $database->prepare(
+                "UPDATE tokens
+                 SET token = NULL, status = :expired
+                 WHERE user_id = :user_id
+                   AND user_type = 'membre'
+                   AND status = :unused"
+            );
+            $revokeTokens->execute([
+                'expired' => ARRAY_STATUS_TOKEN[2],
+                'user_id' => $memberId,
+                'unused' => ARRAY_STATUS_TOKEN[1],
+            ]);
+
+            if (!$this->TokensModel->insert([
+                'token_id' => $tokenId,
+                'token' => $token,
+                'status' => ARRAY_STATUS_TOKEN[1],
+                'expired_at' => Utils::getExpiryDateToken(),
+                'user_id' => $memberId,
+                'user_type' => 'membre',
+                'objectif' => 'auth',
+            ])) {
+                throw new RuntimeException('Impossible de créer le jeton d’activation du membre.');
+            }
+
+            $memberData = [
+                'member_id' => $memberId,
+                'token' => $token,
+            ];
+            if ($status !== null) {
+                $memberData['status'] = $status;
+            }
+
+            if (!$this->MembreModel->update($memberData, 'member_id')) {
+                throw new RuntimeException('Impossible de mettre à jour le jeton du membre.');
+            }
+
+            $database->commit();
+        } catch (Throwable $exception) {
+            if ($database->inTransaction()) {
+                $database->rollBack();
+            }
+            throw $exception;
+        }
+
+        return SITE_URL . '/auth/uatvt/' . rawurlencode($memberId) . '?tk=' . rawurlencode($tokenId);
     }
 
     public function index()
@@ -676,7 +726,15 @@ class AdminController extends Controller
                 $mId = Utils::sanitize(trim($_POST['cllil_membre_id'.$membre->member_id] ?? ''));
 
                 if($mId === $membre->member_id) {
-                    $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membre->member_id;
+                    try {
+                        $lien_activation = $this->createMemberActivationLink($membre->member_id);
+                    } catch (Throwable $exception) {
+                        error_log('Member activation token creation failed: ' . $exception->getMessage());
+                        Session::setFlash('error', "Impossible de créer un nouveau lien de définition du mot de passe.");
+                        Utils::redirect('membres');
+                        return;
+                    }
+
                     ob_start();
                     include APP_PATH . 'templates/email/integration_active.php';
                     $messageBody = ob_get_clean();
@@ -688,7 +746,12 @@ class AdminController extends Controller
                     )) {
                         Session::setFlash('success', "L'email de notification a été renvoyé avec succès.");
                         Utils::redirect('membres');
+                        return;
                     }
+
+                    Session::setFlash('error', "L'email n'a pas pu être envoyé.");
+                    Utils::redirect('membres');
+                    return;
                 }
             }
         }
@@ -991,31 +1054,35 @@ class AdminController extends Controller
 
         if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cllil_membre_integration_approuve'])) 
         {
-            if(isset($_POST['cllil_membre_integration_approuve'])) 
-            {
-                $updateDataMembre = [
-                    'member_id' => $membreId,
-                    'status' => ARRAY_STATUS_MEMBER[5]
-                ];
-                if($this->MembreModel->update($updateDataMembre, 'member_id'))
-                {
-                    // envoi de mail de notification
-                    $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membreId;
-                    ob_start();
-                    include APP_PATH . 'templates/email/integration_active.php';
-                    $messageBody = ob_get_clean();
-
-                    if($this->sendEmailModel->sendEmail(
-                        $Membre->email, 
-                        'Intégration  - '. SITE_NAME, 
-                        $messageBody
-                    )) 
-                    {
-                        Session::setFlash('success', 'Membre approuvé avec succès.');
-                        Utils::redirect('../membres');
-                    }
-                } 
+            try {
+                $lien_activation = $this->createMemberActivationLink(
+                    $membreId,
+                    ARRAY_STATUS_MEMBER[5]
+                );
+            } catch (Throwable $exception) {
+                error_log('Member approval token creation failed: ' . $exception->getMessage());
+                Session::setFlash('error', "Impossible de créer le lien de définition du mot de passe.");
+                $this->view('admin/membre', $data);
+                return;
             }
+
+            ob_start();
+            include APP_PATH . 'templates/email/integration_active.php';
+            $messageBody = ob_get_clean();
+
+            if ($this->sendEmailModel->sendEmail(
+                $Membre->email,
+                'Intégration - ' . SITE_NAME,
+                $messageBody
+            )) {
+                Session::setFlash('success', 'Membre approuvé avec succès.');
+                Utils::redirect('../membres');
+                return;
+            }
+
+            Session::setFlash('error', "Le membre a été approuvé, mais l'email n'a pas pu être envoyé. Renvoyez-lui le lien depuis la liste des membres.");
+            $this->view('admin/membre', $data);
+            return;
         }
 
         if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cllil_membre_renvoyer_email'])) 
@@ -1036,7 +1103,15 @@ class AdminController extends Controller
                 }
                 else
                 {
-                    $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membreId;
+                    try {
+                        $lien_activation = $this->createMemberActivationLink($membreId);
+                    } catch (Throwable $exception) {
+                        error_log('Member activation token creation failed: ' . $exception->getMessage());
+                        Session::setFlash('error', "Impossible de créer un nouveau lien de définition du mot de passe.");
+                        $this->view('admin/membre', $data);
+                        return;
+                    }
+
                     ob_start();
                     include APP_PATH . 'templates/email/integration_active.php';
                     $messageBody = ob_get_clean();
@@ -1053,7 +1128,12 @@ class AdminController extends Controller
                         : "L'email de notification a été renvoyé avec succès.";
                     Session::setFlash('success', $successMessage);
                     Utils::redirect('../membres');
+                    return;
                 }
+
+                Session::setFlash('error', "L'email n'a pas pu être envoyé.");
+                $this->view('admin/membre', $data);
+                return;
             }
         }
 
@@ -1514,21 +1594,6 @@ class AdminController extends Controller
                 {
                     Session::setFlash('success', "Enseignant $Enseignant->nom_complet mis en pause avec succès.");
                     Utils::redirect('../enseignants');
-                    // envoi de mail de notification
-                    // $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membreId;
-                    // ob_start();
-                    // include APP_PATH . 'templates/email/integration_active.php';
-                    // $messageBody = ob_get_clean();
-
-                    // if($this->sendEmailModel->sendEmail(
-                    //     $Membre->email, 
-                    //     'Intégration  - '. SITE_NAME, 
-                    //     $messageBody
-                    // )) 
-                    // {
-                    //     Session::setFlash('success', 'Membre approuvé avec succès.');
-                    //     Utils::redirect('../membres');
-                    // }
                 } 
             }
         }
@@ -1545,21 +1610,6 @@ class AdminController extends Controller
                 {
                     Session::setFlash('success', "Enseignant $Enseignant->nom_complet réactiver avec succès.");
                     Utils::redirect('../enseignants');
-                    // envoi de mail de notification
-                    // $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membreId;
-                    // ob_start();
-                    // include APP_PATH . 'templates/email/integration_active.php';
-                    // $messageBody = ob_get_clean();
-
-                    // if($this->sendEmailModel->sendEmail(
-                    //     $Membre->email, 
-                    //     'Intégration  - '. SITE_NAME, 
-                    //     $messageBody
-                    // )) 
-                    // {
-                    //     Session::setFlash('success', 'Membre approuvé avec succès.');
-                    //     Utils::redirect('../membres');
-                    // }
                 } 
             }
         }
@@ -1572,21 +1622,6 @@ class AdminController extends Controller
                 {
                     Session::setFlash('success', "Enseignant $Enseignant->nom_complet supprimé avec succès.");
                     Utils::redirect('../enseignants');
-                    // envoi de mail de notification
-                    // $lien_activation = SITE_URL . '/membre/updt_pswd/' . $membreId;
-                    // ob_start();
-                    // include APP_PATH . 'templates/email/integration_active.php';
-                    // $messageBody = ob_get_clean();
-
-                    // if($this->sendEmailModel->sendEmail(
-                    //     $Membre->email, 
-                    //     'Intégration  - '. SITE_NAME, 
-                    //     $messageBody
-                    // )) 
-                    // {
-                    //     Session::setFlash('success', 'Membre approuvé avec succès.');
-                    //     Utils::redirect('../membres');
-                    // }
                 } 
             }
         }
@@ -1832,35 +1867,14 @@ class AdminController extends Controller
                 'date_fin' => $date_fin,
             ];
 
+            $seriesIds = [];
             foreach ($allSeries as $serie) {
-                $dataAddSessionEnseignement = [
-                    'session_id' => $sessionId,
-                    'serie_id' => $serie->serie_id,
-                ];
-
-                if(!$this->SerieSessionModel->insert($dataAddSessionEnseignement))
-                {
-                    Session::setFlash('error', "Une erreur est survenue. Veuillez réessayer.");
-                    $this->view('admin/sessions',  $data);
-                    return;
-                }
+                $seriesIds[] = $serie->serie_id;
             }
 
-            foreach ($allSessions as $session) {
-                $dataAddSessionEnseignement = [
-                    'session_id' => $sessionId,
-                    'enseignement_id' => $session->enseignement_id,
-                ];
+            $teachingIds = $this->EnseignementModel->allIds();
 
-                if(!$this->SessionEnseignementModel->insert($dataAddSessionEnseignement))
-                {
-                    Session::setFlash('error', "Une erreur est survenue. Veuillez réessayer.");
-                    $this->view('admin/sessions',  $data);
-                    return;
-                }
-            }
-
-            if($this->SessionModel->insert($dataAddSession))
+            if($this->SessionModel->createWithAssociations($dataAddSession, $seriesIds, $teachingIds))
             {
                 Session::setFlash('success', 'Session ajoutée avec succès.');
                 Utils::redirect('sessions');

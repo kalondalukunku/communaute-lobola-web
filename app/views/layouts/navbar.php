@@ -28,10 +28,10 @@ $isBolokeleVisible = (!empty($membre) && !empty($membre['engagement_id']) && ($m
                         <span class="absolute bottom-0 left-0 w-0 h-0.5 bg-primary transition-all duration-300 group-hover:w-full <?= Helper::setActive('') ? 'w-full' : '' ?>"></span>
                     </a>
                     <?php if ($isBolokeleVisible): ?>
-                        <a href="/bolokele" class="relative py-2 text-[11px] sm:text-xs font-medium transition-colors hover:text-purple-400 group <?= Helper::setActive('bolokele') ?>">
+                        <!-- <a href="/bolokele" class="relative py-2 text-[11px] sm:text-xs font-medium transition-colors hover:text-purple-400 group <?= Helper::setActive('bolokele') ?>">
                             BOLOKELE
                             <span class="absolute bottom-0 left-0 w-0 h-0.5 bg-purple-400 transition-all duration-300 group-hover:w-full <?= Helper::setActive('') ? 'w-full' : '' ?>"></span>
-                        </a>
+                        </a> -->
                     <?php endif; ?>
                     <?php if (Session::isLogged('membre')): ?>
                         <a href="/pensees" class="relative py-2 text-[11px] sm:text-xs font-medium transition-colors hover:text-primary group <?= Helper::setActive('pensees') ?>">
@@ -136,9 +136,9 @@ $isBolokeleVisible = (!empty($membre) && !empty($membre['engagement_id']) && ($m
                     Mâat
                 </a>
                 <?php if ($isBolokeleVisible): ?>
-                    <a href="/bolokele" @click="mobileOpen = false" class="rounded-xl px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10 hover:text-purple-400">
+                    <!-- <a href="/bolokele" @click="mobileOpen = false" class="rounded-xl px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10 hover:text-purple-400">
                         BOLOKELE
-                    </a>
+                    </a> -->
                 <?php endif; ?>
                 <a href="/prieres" @click="mobileOpen = false" class="rounded-xl px-3 py-2 text-sm font-medium text-white/90 transition hover:bg-white/10 hover:text-primary">
                     Prières

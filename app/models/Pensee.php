@@ -384,6 +384,7 @@ class Pensee extends Model
                 EXISTS(SELECT 1 FROM pensees_enregistrements s WHERE s.thought_id = t.thought_id AND s.member_id = :save_member) AS saved
             FROM $this->table t
             ORDER BY t.created_at DESC, t.thought_id DESC
+            LIMIT 100
         ");
         $stmt->execute(['like_member' => $memberId, 'save_member' => $memberId]);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -499,6 +500,7 @@ class Pensee extends Model
             FROM pensees_commentaires c
             WHERE c.thought_id IN ($placeholders)
             ORDER BY c.created_at ASC, c.comment_id ASC
+            LIMIT 100
         ");
         $commentsStmt->execute(array_merge([$memberId], $thoughtIds));
         $commentsByThought = [];

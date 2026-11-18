@@ -14,7 +14,7 @@
     define('ADMIN_EMAIL', 'communaute.lobola@ankhing.com');
     define('ADMIN_EMAIL2', 'conseildessagesdekama@gmail.com');
 
-    define('APP_VERSION', '1.2.1');
+    define('APP_VERSION', '1.4.0');
     define('DB_BACKUP_CRON_TOKEN', 'dd077a2c5a42aa4c9a66b0a2830368db45fe5dff6b311e6d9674943c3994e6e8');
 
     define('BASE_URL', $protocol . $domain . $projetFolder);

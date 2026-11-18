@@ -3,52 +3,38 @@ class Vues extends Model {
     
     protected $table = "enseignement_vues";
 
+    public function __construct()
+    {
+        parent::__construct();
+    }
 
     public function enregistrerVueUnique($idEnseignement, $session_id, $idSerie, $idUser) 
     {
-        try {
-            // 1. On vérifie si une vue existe déjà pour ce couple enseignement/utilisateur
-            // Si l'utilisateur est anonyme (null), on peut coupler avec l'IP si nécessaire,
-            // mais ici nous suivons strictement vos paramètres.
-            
-            $sqlCheck = "SELECT COUNT(*) FROM $this->table 
-                        WHERE enseignement_id = :id_e 
-                        AND user_id = :id_u";
-            
-            $stmtCheck = $this->db->prepare($sqlCheck);
-            $stmtCheck->execute([
-                'id_e' => $idEnseignement,
-                'id_u' => $idUser
-            ]);
-
-            $existeDeja = $stmtCheck->fetchColumn() > 0;
-
-            // 2. Si la vue n'existe pas, on l'enregistre
-            if (!$existeDeja) {
-                $sqlInsert = "INSERT INTO $this->table (enseignement_id, user_id, session_id, serie_id, viewed_at, user_agent, ip_address) 
-                            VALUES (:id_e, :id_u, :session_id, :serie_id, :viewed_at, :user_agent, :ip)";
-                
-                $stmtInsert = $this->db->prepare($sqlInsert);
-                $stmtInsert->execute([
-                    'id_e'      => $idEnseignement,
-                    'id_u'      => $idUser,
-                    'session_id' => $session_id,
-                    'serie_id'  => $idSerie,
-                    'user_agent'=> $_SERVER['HTTP_USER_AGENT'] ?? null,
-                    'viewed_at' => date('Y-m-d H:i:s'),
-                    'ip'        => $_SERVER['REMOTE_ADDR'] // Optionnel : pour garder une trace de l'IP
-                ]);
-
-                return true; // Nouvelle vue enregistrée
-            }
-
-            return false; // Déjà enregistré, on ne fait rien
-
-        } catch (PDOException $e) {
-            // En cas d'erreur, on log l'erreur pour le debug
-            error_log("Erreur lors de l'enregistrement de la vue : " . $e->getMessage());
-            return false;
-        }
+        $stmt = $this->db->prepare("
+            INSERT INTO {$this->table}
+                (enseignement_id, user_id, session_id, serie_id, viewed_at, user_agent, ip_address)
+            SELECT :enseignement_id, :user_id, :session_id, :serie_id, :viewed_at, :user_agent, :ip_address
+            WHERE NOT EXISTS (
+                SELECT 1 FROM {$this->table}
+                WHERE enseignement_id = :existing_enseignement_id
+                  AND user_id = :existing_user_id
+                  AND session_id = :existing_session_id
+                LIMIT 1
+            )
+        ");
+        $stmt->execute([
+            'enseignement_id' => $idEnseignement,
+            'user_id' => $idUser,
+            'session_id' => $session_id,
+            'serie_id' => $idSerie,
+            'viewed_at' => date('Y-m-d H:i:s'),
+            'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? null,
+            'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null,
+            'existing_enseignement_id' => $idEnseignement,
+            'existing_user_id' => $idUser,
+            'existing_session_id' => $session_id,
+        ]);
+        return $stmt->rowCount() === 1;
     }
 
     public function countAll($conditions = [], $cacheKey = null)

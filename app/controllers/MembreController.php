@@ -49,10 +49,9 @@ class MembreController extends Controller
     public function integration() 
     {
         if(Session::get('membre') || Session::get('enseignant')) Utils::redirect('/');
-        $allSessions = $this->SessionModel->all();
-        $lastSession = end($allSessions);
+        $lastSession = $this->SessionModel->latest();
 
-        $inSession = Helper::isTodayInSession($lastSession->date_debut, $lastSession->date_fin); 
+        $inSession = $lastSession && Helper::isTodayInSession($lastSession->date_debut, $lastSession->date_fin);
         if($inSession)
         {
             Utils::redirect('integrations');
@@ -1227,7 +1226,7 @@ class MembreController extends Controller
         }
 
         $allSessions = $this->SessionModel->all();
-        $lastSession = end($allSessions);
+        $lastSession = $this->SessionModel->latest();
         $inSession = Helper::isTodayInSession($lastSession->date_debut, $lastSession->date_fin);
         $evaluationSpirituel = $this->MembreModel->getMemberProgress($membreId, $lastSession->session_id);
         $invitedMembers = $this->MembreModel->allWhere('invited_by', $membreId, 'created_at', 'DESC');
@@ -1542,7 +1541,7 @@ class MembreController extends Controller
                     $messageBody
                 )) 
                 {
-                    Session::setFlash('success', 'Un email de réinitialisation a été envoyé à votre adresse email.');
+                    Session::setFlash('success', 'Un email de réinitialisation a été envoyé à votre adresse email, veuillez vérifier votre boîte de reception.');
                     Utils::redirect('../login');
                 }
             }

@@ -651,16 +651,10 @@ class Helper {
 
     public static function isTodayInSession($dateDebut, $dateFin) 
     {
-        // 1. Créer l'objet pour la date d'aujourd'hui (à minuit pour comparer les jours uniquement)
-        // Ou laissez tel quel pour inclure l'heure précise.
-        $today = new DateTime();
+        $today = new DateTimeImmutable('today');
+        $start = new DateTimeImmutable($dateDebut instanceof DateTimeInterface ? $dateDebut->format('Y-m-d') : $dateDebut);
+        $end = new DateTimeImmutable($dateFin instanceof DateTimeInterface ? $dateFin->format('Y-m-d') : $dateFin);
 
-        // 2. Convertir les entrées en objets DateTime si ce sont des chaînes de caractères
-        $start = ($dateDebut instanceof DateTime) ? $dateDebut : new DateTime($dateDebut);
-        $end = ($dateFin instanceof DateTime) ? $dateFin : new DateTime($dateFin);
-
-        // 3. Comparaison logique
-        // On vérifie si aujourd'hui est supérieur ou égal au début ET inférieur ou égal à la fin
-        return ($today >= $start && $today <= $end);
+        return $today >= $start && $today <= $end;
     }
 }

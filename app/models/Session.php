@@ -12,12 +12,59 @@ class Sessions extends Model {
         return $q->execute($datas);
     }
 
+    public function createWithAssociations(array $session, array $seriesIds, array $teachingIds): bool
+    {
+        $this->db->beginTransaction();
+
+        try {
+            $this->insert($session);
+
+            $seriesStatement = $this->db->prepare(
+                'INSERT INTO session_series (session_id, serie_id) VALUES (:session_id, :serie_id)'
+            );
+            foreach ($seriesIds as $serieId) {
+                $seriesStatement->execute([
+                    'session_id' => $session['session_id'],
+                    'serie_id' => $serieId,
+                ]);
+            }
+
+            $teachingStatement = $this->db->prepare(
+                'INSERT INTO session_teachings (session_id, enseignement_id)
+                 VALUES (:session_id, :enseignement_id)'
+            );
+            foreach ($teachingIds as $teachingId) {
+                $teachingStatement->execute([
+                    'session_id' => $session['session_id'],
+                    'enseignement_id' => $teachingId,
+                ]);
+            }
+
+            $this->db->commit();
+            return true;
+        } catch (Throwable $exception) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $exception;
+        }
+    }
+
     public function all()
     {
-        $query = "SELECT * FROM $this->table";
+        $query = "SELECT * FROM $this->table ORDER BY date_debut DESC, created_at DESC";
         $q = $this->db->prepare($query);
         $q->execute(); 
         return $q->fetchAll();
+    }
+
+    public function latest()
+    {
+        $query = "SELECT * FROM $this->table ORDER BY date_debut DESC, created_at DESC LIMIT 1";
+        $q = $this->db->prepare($query);
+        $q->execute();
+        return $q->fetch(PDO::FETCH_OBJ);
     }
 
     public function update(array $datas, string $where = 'session_id')

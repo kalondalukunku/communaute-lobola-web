@@ -140,6 +140,7 @@ function renderThoughtDetailComment(array $comment): void
     const replyTitle = document.getElementById('reply-modal-title');
     const replyDescription = document.getElementById('reply-modal-description');
     const replySubmit = replyForm.querySelector('.reply-modal-submit');
+    const activeRequests = new Set();
     let replyTrigger = null;
 
     function closeReplyModal() {
@@ -178,14 +179,23 @@ function renderThoughtDetailComment(array $comment): void
     }
 
     async function request(path, payload = {}) {
-        const response = await fetch(`${baseUrl}/pensees/${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-            body: JSON.stringify(payload)
-        });
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.message || 'La demande a échoué.');
-        return result;
+        const controller = new AbortController();
+        activeRequests.add(controller);
+        const timeout = window.setTimeout(() => controller.abort(), 15000);
+        try {
+            const response = await fetch(`${baseUrl}/pensees/${path}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+                body: JSON.stringify(payload),
+                signal: controller.signal
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || 'La demande a échoué.');
+            return result;
+        } finally {
+            window.clearTimeout(timeout);
+            activeRequests.delete(controller);
+        }
     }
 
     function updateToggle(button, active, activeText, inactiveText, iconName) {
@@ -332,6 +342,11 @@ function renderThoughtDetailComment(array $comment): void
                 window.LobolaLoaders?.stopForm(form);
             }
         }
+    });
+
+    window.addEventListener('pagehide', () => {
+        activeRequests.forEach((controller) => controller.abort());
+        activeRequests.clear();
     });
 })();
 </script>
