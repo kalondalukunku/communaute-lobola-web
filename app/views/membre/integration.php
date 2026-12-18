@@ -127,21 +127,23 @@
                 </div>
             </div>
 
-            <div id="integration-form-wrapper" class="hidden space-y-6">
+            <div id="integration-form-wrapper" class="hidden space-y-6" data-submitted="<?= ($_SERVER['REQUEST_METHOD'] === 'POST') ? '1' : '0' ?>">
                 <div class="mb-8">
                     <div class="mb-4 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.3em] text-gray-400">
                         <span class="step-label text-primary">Identité</span>
                         <span class="step-label">Motivation</span>
                         <span class="step-label">Contact</span>
+                        <span class="step-label">Mot de passe</span>
                     </div>
                     <div class="flex items-center gap-2">
                         <div class="step-dot h-2.5 flex-1 rounded-full bg-primary transition-all"></div>
                         <div class="step-dot h-2.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
                         <div class="step-dot h-2.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
+                        <div class="step-dot h-2.5 flex-1 rounded-full bg-gray-200 transition-all"></div>
                     </div>
                 </div>
 
-                <form id="integration-form" method="post" class="space-y-6" enctype="multipart/form-data">
+                <form id="integration-form" method="post" class="space-y-6" enctype="multipart/form-data" novalidate>
                 <input type="hidden" name="c_lobola_integration" value="1">
 
                 <section class="step-panel block rounded-3xl border border-gray-100 bg-gray-50/70 p-5 transition-all duration-300 md:p-8">
@@ -236,7 +238,7 @@
                         </div>
                         <div class="group">
                             <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">WhatsApp / Appel</label>
-                            <input type="tel" name="phone" value="<?= Helper::getData($_POST, 'phone') ?>" class="w-full border-b border-gray-200 bg-transparent py-2 text-sm outline-none transition focus:border-primary" placeholder="+243 8*******" required>
+                            <input type="tel" name="phone" value="<?= Helper::getData($_POST, 'phone') ?>" pattern="[+][0-9]{7,15}" class="w-full border-b border-gray-200 bg-transparent py-2 text-sm outline-none transition focus:border-primary" placeholder="+243821313912" required>
                         </div>
                         <div class="group">
                             <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Nom de la personne qui vous invite</label>
@@ -244,7 +246,7 @@
                         </div>
                         <div class="group">
                             <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Téléphone de l'invitant</label>
-                            <input type="tel" name="inviter_phone" value="<?= Helper::getData($_POST, 'inviter_phone') ?>" class="w-full border-b border-gray-200 bg-transparent py-2 text-sm outline-none transition focus:border-primary" placeholder="+243 8*******" required>
+                            <input type="tel" name="inviter_phone" value="<?= Helper::getData($_POST, 'inviter_phone') ?>" pattern="[+][0-9]{7,15}" class="w-full border-b border-gray-200 bg-transparent py-2 text-sm outline-none transition focus:border-primary" placeholder="+243821313912" required>
                         </div>
                         <div class="group md:col-span-2">
                             <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Où avez-vous connu notre communauté ?</label>
@@ -259,15 +261,63 @@
                                 <p class="mt-1 text-sm text-gray-500">Ajoutez une photo nette pour votre future carte de membre.</p>
                             </div>
                             <div class="relative group">
-                                <input type="file" name="photo_file" id="photo-input" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" accept="image/*" required>
+                                <input type="file" name="photo_file" id="photo-input" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" accept="image/*" <?= empty($tempPhotoUrl) ? 'required' : '' ?>>
                                 <div id="photo-preview-container" class="flex h-32 w-32 items-center justify-center overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition group-hover:border-primary md:h-36 md:w-36">
-                                    <div id="preview-placeholder" class="text-center p-4">
+                                    <div id="preview-placeholder" class="<?= !empty($tempPhotoUrl) ? 'hidden ' : '' ?>text-center p-4">
                                         <i class="fas fa-camera mb-2 text-2xl text-primary"></i>
                                         <p class="text-[9px] font-bold uppercase tracking-[0.25em] text-gray-400">Ajouter</p>
                                     </div>
-                                    <img id="image-display" src="" alt="Aperçu" class="hidden h-full w-full object-cover">
+                                    <img id="image-display" src="<?= !empty($tempPhotoUrl) ? htmlspecialchars($tempPhotoUrl, ENT_QUOTES, 'UTF-8') : '' ?>" alt="Aperçu" class="<?= empty($tempPhotoUrl) ? 'hidden ' : '' ?>h-full w-full object-cover">
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="step-panel hidden rounded-3xl border border-gray-100 bg-gray-50/70 p-5 transition-all duration-300 md:p-8">
+                    <div class="mb-6 flex items-center gap-3">
+                        <span class="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">4</span>
+                        <div>
+                            <h3 class="text-sm font-bold uppercase tracking-[0.25em] text-gray-800">Définition du mot de passe</h3>
+                            <p class="text-xs text-gray-500">Sécurisez dès maintenant l’accès à votre compte.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-6 md:grid-cols-2">
+                        <div class="group">
+                            <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Mot de passe</label>
+                            <div class="relative">
+                                <input type="password" id="integration-password" name="pswd" minlength="8" class="w-full border-b border-gray-200 bg-transparent py-2 pr-10 text-sm outline-none transition focus:border-primary" placeholder="Au moins 8 caractères" required>
+                                <button type="button" class="integration-password-toggle absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary" data-password-target="integration-password" aria-label="Afficher le mot de passe">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="group">
+                            <label class="mb-2 block text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Confirmer le mot de passe</label>
+                            <div class="relative">
+                                <input type="password" id="integration-password-confirm" name="confirm_pswd" minlength="8" class="w-full border-b border-gray-200 bg-transparent py-2 pr-10 text-sm outline-none transition focus:border-primary" placeholder="Retapez le mot de passe" required>
+                                <button type="button" class="integration-password-toggle absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary" data-password-target="integration-password-confirm" aria-label="Afficher la confirmation du mot de passe">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="password-requirements" class="mt-6 rounded-2xl border border-gray-200 bg-white/80 p-4">
+                        <p class="mb-3 text-[10px] font-bold uppercase tracking-[0.2em] text-gray-500">Exigences du mot de passe</p>
+                        <div class="grid gap-2 text-sm">
+                            <p id="password-rule-length" class="flex items-center gap-2 text-gray-500 transition-colors">
+                                <i class="fas fa-circle text-[7px]"></i>
+                                Au moins 8 caractères
+                            </p>
+                            <p id="password-rule-letter-digit" class="flex items-center gap-2 text-gray-500 transition-colors">
+                                <i class="fas fa-circle text-[7px]"></i>
+                                Au moins une lettre et un chiffre
+                            </p>
+                            <p id="password-rule-safe" class="flex items-center gap-2 text-gray-500 transition-colors">
+                                <i class="fas fa-circle text-[7px]"></i>
+                                Pas uniquement composé de chiffres ni motifs faibles
+                            </p>
                         </div>
                     </div>
                 </section>
@@ -290,6 +340,15 @@
     </div>
 </div>
 
+<style>
+    #integration-password::-ms-reveal,
+    #integration-password-confirm::-ms-reveal,
+    #integration-password::-ms-clear,
+    #integration-password-confirm::-ms-clear {
+        display: none;
+    }
+</style>
+
 <script src="<?= ASSETS ?>js/modules/main2.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', () => {
@@ -304,6 +363,19 @@
         const introScreen = document.getElementById('integration-intro');
         const formWrapper = document.getElementById('integration-form-wrapper');
         const startBtn = document.getElementById('start-integration-btn');
+
+        document.querySelectorAll('.integration-password-toggle').forEach(toggle => {
+            toggle.addEventListener('click', () => {
+                const field = document.getElementById(toggle.dataset.passwordTarget);
+                if (!field) return;
+                const reveal = field.type === 'password';
+                field.type = reveal ? 'text' : 'password';
+                toggle.setAttribute('aria-label', reveal ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+                const icon = toggle.querySelector('i');
+                icon?.classList.toggle('fa-eye', !reveal);
+                icon?.classList.toggle('fa-eye-slash', reveal);
+            });
+        });
 
         const inputDate = document.getElementById('date_naissance');
         const aujourdhui = new Date();
@@ -350,33 +422,232 @@
             submitBtn.classList.toggle('hidden', currentStep !== panels.length - 1);
         }
 
-        function validateCurrentStep() {
-            const panel = panels[currentStep];
-            if (!panel) return true;
+        function setFieldError(field, message) {
+            field.setCustomValidity(message || '');
+            field.classList.toggle('border-2', Boolean(message));
+            field.classList.toggle('border-red-700', Boolean(message));
+            field.classList.toggle('rounded-lg', Boolean(message));
+            field.classList.toggle('ring-2', Boolean(message));
+            field.classList.toggle('ring-red-300', Boolean(message));
+            if (field.type === 'file') {
+                const preview = document.getElementById('photo-preview-container');
+                preview?.classList.toggle('border-2', Boolean(message));
+                preview?.classList.toggle('border-red-700', Boolean(message));
+                preview?.classList.toggle('rounded-xl', Boolean(message));
+                preview?.classList.toggle('ring-2', Boolean(message));
+                preview?.classList.toggle('ring-red-300', Boolean(message));
+            }
+            const errorSpan = ensureFieldErrorSpan(field);
+            if (errorSpan) {
+                errorSpan.textContent = message || '';
+                errorSpan.classList.toggle('hidden', !message);
+            }
+        }
 
-            const fields = Array.from(panel.querySelectorAll('input, select, textarea'));
-            for (const field of fields) {
-                if (field.disabled || field.type === 'file') {
-                    continue;
+        function ensureFieldErrorSpan(field) {
+            if (!field) return null;
+            const panelIndex = panels.indexOf(field.closest('.step-panel'));
+            if (panelIndex > 2) return null;
+
+            let errorSpan = field.closest('.group')?.querySelector(':scope > [data-field-error]');
+            if (!errorSpan) {
+                errorSpan = document.createElement('span');
+                errorSpan.dataset.fieldError = '';
+                errorSpan.className = 'mt-1 block hidden text-xs font-semibold text-red-700';
+                field.closest('.group')?.appendChild(errorSpan);
+            }
+            return errorSpan;
+        }
+
+        function updatePasswordRequirements(password) {
+            const weakPattern =
+                /^\d+$/.test(password) ||
+                /^[01]{8}$/.test(password) ||
+                /(\d)\1{3,}/.test(password);
+
+            const requirements = [
+                ['password-rule-length', password.length >= 8],
+                ['password-rule-letter-digit', /[A-Za-z]/.test(password) && /\d/.test(password)],
+                ['password-rule-safe', password.length > 0 && !weakPattern],
+            ];
+
+            requirements.forEach(([id, valid]) => {
+                const item = document.getElementById(id);
+                if (!item) return;
+                item.classList.toggle('text-emerald-600', valid);
+                item.classList.toggle('text-gray-500', !valid);
+                item.classList.toggle('font-semibold', valid);
+                const icon = item.querySelector('i');
+                if (icon) {
+                    icon.className = valid ? 'fas fa-check-circle text-emerald-600' : 'fas fa-circle text-[7px] text-gray-400';
                 }
+            });
+        }
 
-                if (field.required) {
-                    field.setCustomValidity('');
-                    if (!field.checkValidity()) {
-                        const value = field.value ? field.value.trim() : '';
-                        if (!value) {
-                            field.setCustomValidity('Veuillez remplir ce champ.');
-                        }
-                        field.reportValidity();
-                        field.focus();
-                        field.classList.add('border-red-400');
-                        setTimeout(() => field.classList.remove('border-red-400'), 1800);
-                        return false;
+        const fieldMessages = {
+            nom_postnom: {
+                empty: 'Veuillez saisir votre nom complet.',
+                invalid: 'Veuillez saisir un nom complet valide.',
+            },
+            sexe: {
+                empty: 'Veuillez sélectionner votre genre.',
+                invalid: 'Veuillez sélectionner un genre valide.',
+            },
+            date_naissance: {
+                empty: 'Veuillez sélectionner votre date de naissance.',
+                invalid: 'Veuillez saisir une date de naissance valide.',
+            },
+            domaine_etude: {
+                empty: 'Veuillez saisir votre domaine d’étude.',
+                invalid: 'Veuillez saisir un domaine d’étude valide.',
+            },
+            niveau_initiation: {
+                empty: 'Veuillez sélectionner votre niveau d’initiation.',
+                invalid: 'Veuillez sélectionner un niveau d’initiation valide.',
+            },
+            motivation: {
+                empty: 'Veuillez expliquer votre motivation.',
+                invalid: 'Veuillez saisir une motivation valide.',
+            },
+            nationalite: {
+                empty: 'Veuillez sélectionner votre nationalité.',
+                invalid: 'Veuillez sélectionner une nationalité valide.',
+            },
+            adresse: {
+                empty: 'Veuillez saisir votre lieu de résidence.',
+                invalid: 'Veuillez saisir une adresse valide.',
+            },
+            email: {
+                empty: 'Veuillez saisir votre adresse email.',
+                invalid: 'Veuillez saisir une adresse email valide, par exemple exemple@gmail.com.',
+            },
+            phone: {
+                empty: 'Veuillez saisir votre numéro de téléphone.',
+                invalid: 'Format demandé : +243810000000 (commencez par + suivi de l\'indicatif du pays).',
+            },
+            inviter_nom: {
+                empty: 'Veuillez saisir le nom de la personne qui vous invite.',
+                invalid: 'Veuillez saisir un nom d’invitant valide.',
+            },
+            inviter_phone: {
+                empty: 'Veuillez saisir le téléphone de l’invitant.',
+                invalid: 'Format demandé : +243810000000 (commencez par + suivi de l\'indicatif du pays).',
+            },
+            ou_connu: {
+                empty: 'Veuillez indiquer où vous avez connu la communauté.',
+                invalid: 'Veuillez saisir une réponse valide.',
+            },
+        };
+
+        function validateField(field) {
+            if (field.disabled) return true;
+
+            let message = '';
+            if (field.type === 'file') {
+                const temporaryPhoto = document.getElementById('image-display');
+                const hasTemporaryPhoto = temporaryPhoto &&
+                    temporaryPhoto.src &&
+                    !temporaryPhoto.classList.contains('hidden');
+                if (!hasTemporaryPhoto && (!field.files || field.files.length === 0)) {
+                    message = 'Veuillez sélectionner une photo de profil.';
+                }
+            } else if (field.required) {
+                field.setCustomValidity('');
+                const value = field.value ? field.value.trim() : '';
+                const messages = fieldMessages[field.name] || {
+                    empty: 'Veuillez remplir ce champ.',
+                    invalid: 'La valeur saisie n’est pas valide.',
+                };
+                if (!value) {
+                    message = messages.empty;
+                } else if (field.name === 'phone' || field.name === 'inviter_phone') {
+                    if (!/^\+\d{7,15}$/.test(value)) {
+                        message = messages.invalid;
                     }
+                } else if (field.type === 'email' && !field.checkValidity()) {
+                    message = messages.invalid;
+                } else if (!field.checkValidity()) {
+                    message = messages.invalid;
                 }
             }
 
+            setFieldError(field, message);
+            if (field === document.getElementById('integration-password-confirm') && !message) {
+                const password = document.getElementById('integration-password');
+                if (password && field.value !== password.value) {
+                    message = 'Les 2 mots de passe ne correspondent pas.';
+                    setFieldError(field, message);
+                }
+            }
+            if (field === document.getElementById('integration-password') && !message) {
+                const password = field.value;
+                const digitsOnly = /^\d+$/.test(password);
+                const digitsSequence = /^[01]{8}$/.test(password);
+                const repeatedDigit = /(\d)\1{3,}/.test(password);
+
+                if (password.length < 8) {
+                    message = 'Le mot de passe doit contenir au moins 8 caractères.';
+                } else if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+                    message = 'Le mot de passe doit contenir au moins une lettre et un chiffre.';
+                } else if (digitsOnly || digitsSequence || repeatedDigit) {
+                    message = 'Le mot de passe ne doit pas être composé uniquement de chiffres, ni contenir une suite de 8 chiffres 0/1 ou 4 chiffres identiques.';
+                }
+                setFieldError(field, message);
+            }
+            if (field === document.getElementById('integration-password')) {
+                updatePasswordRequirements(field.value);
+            }
+
+            return !message;
+        }
+
+        function validatePanel(panel) {
+            const fields = Array.from(panel.querySelectorAll('input, select, textarea'));
+            let firstInvalid = null;
+
+            fields.forEach(field => {
+                if (!validateField(field) && firstInvalid === null) {
+                    firstInvalid = field;
+                }
+            });
+
+            if (firstInvalid) {
+                firstInvalid.focus();
+                return false;
+            }
             return true;
+        }
+
+        function validateCurrentStep() {
+            return validatePanel(panels[currentStep]);
+        }
+
+        function getFirstInvalidStep() {
+            for (let index = 0; index < panels.length; index++) {
+                const invalidField = Array.from(panels[index].querySelectorAll('input, select, textarea'))
+                    .find(field => !validateField(field));
+                if (invalidField) {
+                    return { index, field: invalidField };
+                }
+            }
+            return null;
+        }
+
+        function markField(field) {
+            if (!field) return;
+            const messages = fieldMessages[field.name];
+            const message = (field.name === 'phone' || field.name === 'inviter_phone')
+                ? (messages?.invalid || 'Format demandé : +243821313912.')
+                : (messages?.invalid || field.validationMessage || 'Veuillez corriger ce champ.');
+            setFieldError(field, message);
+            field.focus();
+        }
+
+        function getServerErrorText() {
+            return Array.from(document.querySelectorAll('#notification-container .notification-slide p'))
+                .map(element => element.textContent || '')
+                .join(' ')
+                .toLowerCase();
         }
 
         function serializeForm() {
@@ -384,6 +655,7 @@
             const data = {};
             for (const [key, value] of formData.entries()) {
                 if (form.querySelector(`[name="${key}"]`)?.type === 'file') continue;
+                if (key === 'pswd' || key === 'confirm_pswd') continue;
                 data[key] = value;
             }
             return data;
@@ -440,10 +712,66 @@
         function attachChangeListeners() {
             const inputs = Array.from(form.querySelectorAll('input, select, textarea'));
             inputs.forEach((field) => {
-                field.addEventListener('input', () => {
+                const refreshValidation = () => {
                     enableSaveButton();
-                });
+                    const hasError = field.classList.contains('border-red-700');
+                    if (hasError) {
+                        setFieldError(field, '');
+                    }
+                    validateField(field);
+                };
+
+                field.addEventListener(field.type === 'file' ? 'change' : 'input', refreshValidation);
+                if (field.tagName === 'SELECT') {
+                    field.addEventListener('change', refreshValidation);
+                }
             });
+        }
+
+        function restoreSubmittedStep() {
+            const serverError = getServerErrorText();
+            let target = null;
+
+            if (serverError.includes('mot de passe')) {
+                target = { index: 3, field: document.querySelector('[name="pswd"]') };
+            } else if (
+                serverError.includes('email') ||
+                serverError.includes('numéro') ||
+                serverError.includes('nationalité') ||
+                serverError.includes('téléphone') ||
+                serverError.includes('indicatif')
+            ) {
+                target = { index: 2, field: form.querySelector('[name="email"]') };
+                if (serverError.includes('téléphone') || serverError.includes('numéro') || serverError.includes('indicatif')) {
+                    target.field = form.querySelector('[name="phone"]');
+                }
+            } else if (
+                serverError.includes('niveau') ||
+                serverError.includes('motivation')
+            ) {
+                target = { index: 1, field: form.querySelector('[name="motivation"]') };
+            } else if (
+                serverError.includes('date') ||
+                serverError.includes('14 ans')
+            ) {
+                target = { index: 0, field: form.querySelector('[name="date_naissance"]') };
+            } else if (serverError.includes('sexe')) {
+                target = { index: 0, field: form.querySelector('[name="sexe"]') };
+            }
+
+            if (!target) {
+                target = getFirstInvalidStep();
+            }
+            if (!target) return;
+
+            currentStep = target.index;
+            introScreen?.classList.add('hidden');
+            formWrapper?.classList.remove('hidden');
+            renderStep();
+
+            if (target.field) {
+                markField(target.field);
+            }
         }
 
         startBtn?.addEventListener('click', () => {
@@ -468,16 +796,28 @@
         });
 
         form.addEventListener('submit', (event) => {
-            if (!validateCurrentStep()) {
-                event.preventDefault();
-                return;
+            for (let index = 0; index < panels.length; index++) {
+                const invalidField = Array.from(panels[index].querySelectorAll('input, select, textarea'))
+                    .find(field => !validateField(field));
+                if (invalidField) {
+                    event.preventDefault();
+                    currentStep = index;
+                    renderStep();
+                    markField(invalidField);
+                    return;
+                }
             }
             clearSavedProgress();
         });
 
         restoreSavedProgress();
         attachChangeListeners();
-        renderStep();
+        updatePasswordRequirements(document.getElementById('integration-password')?.value || '');
+        if (formWrapper?.dataset.submitted === '1') {
+            restoreSubmittedStep();
+        } else {
+            renderStep();
+        }
     });
 </script>
     

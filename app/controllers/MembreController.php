@@ -128,6 +128,12 @@ class MembreController extends Controller
             'inviteMember' => $inviteMember,
         ];
 
+        Session::start();
+        $integrationTempPhoto = $_SESSION['lobola_integration_temp_photo'] ?? null;
+        if (is_array($integrationTempPhoto) && !empty($integrationTempPhoto['path']) && is_file($integrationTempPhoto['path'])) {
+            $data['tempPhotoUrl'] = $integrationTempPhoto['url'] ?? null;
+        }
+
         if(!$isInvited)
         {
             if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['c_lobola_integration']))
@@ -141,6 +147,30 @@ class MembreController extends Controller
 
         if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['c_lobola_integration']))
         {
+            if (!empty($_FILES['photo_file']['name']) && $_FILES['photo_file']['error'] === UPLOAD_ERR_OK) {
+                $photoMime = mime_content_type($_FILES['photo_file']['tmp_name']);
+                if (in_array($photoMime, ['image/jpeg', 'image/png', 'image/jpg'], true)) {
+                    $tempDirectory = STORAGE_UPLOAD . 'integration-temp/';
+                    if (!is_dir($tempDirectory) && !mkdir($tempDirectory, 0777, true)) {
+                        Session::setFlash('error', 'Impossible de préparer la photo temporaire.');
+                        $this->view('membre/integration', $data);
+                        return;
+                    }
+
+                    $tempExtension = strtolower(pathinfo($_FILES['photo_file']['name'], PATHINFO_EXTENSION));
+                    $tempFilename = bin2hex(random_bytes(16)) . '.' . $tempExtension;
+                    $tempPath = $tempDirectory . $tempFilename;
+                    if (move_uploaded_file($_FILES['photo_file']['tmp_name'], $tempPath)) {
+                        $_SESSION['lobola_integration_temp_photo'] = [
+                            'path' => $tempPath,
+                            'url' => rtrim(BASE_URL, '/') . '/storage/uploads/integration-temp/' . rawurlencode($tempFilename),
+                            'extension' => $tempExtension,
+                        ];
+                        $data['tempPhotoUrl'] = $_SESSION['lobola_integration_temp_photo']['url'];
+                    }
+                }
+            }
+
             $nom_postnom = Utils::sanitize(trim($_POST['nom_postnom'] ?? ''));
             $sexe = Utils::sanitize(trim($_POST['sexe'] ?? ''));
             $date_naissance = Utils::sanitize(trim($_POST['date_naissance'] ?? ''));
@@ -150,15 +180,27 @@ class MembreController extends Controller
             $niveau_initiation = Utils::sanitize(trim($_POST['niveau_initiation'] ?? ''));
             $motivation = Utils::sanitize(trim($_POST['motivation'] ?? ''));
             $ou_connu = Utils::sanitize(trim($_POST['ou_connu'] ?? ''));
-            $phone = Utils::sanitize(trim($_POST['phone'] ?? ''));
+            $phone = preg_replace('/[\s().-]+/', '', Utils::sanitize(trim($_POST['phone'] ?? '')));
             $inviter_nom = Utils::sanitize(trim($_POST['inviter_nom'] ?? ''));
-            $inviter_phone = Utils::sanitize(trim($_POST['inviter_phone'] ?? ''));
+            $inviter_phone = preg_replace('/[\s().-]+/', '', Utils::sanitize(trim($_POST['inviter_phone'] ?? '')));
             $adresse = Utils::sanitize(trim($_POST['adresse'] ?? ''));
+            $pswd = trim($_POST['pswd'] ?? '');
+            $confirmPswd = trim($_POST['confirm_pswd'] ?? '');
 
-            if(!$nom_postnom || !$sexe || !$date_naissance || !$domaine_etude || !$nationalite || !$email || !$niveau_initiation || !$motivation || !$ou_connu || !$phone || !$inviter_nom || !$inviter_phone || !$adresse)
+            if(!$nom_postnom || !$sexe || !$date_naissance || !$domaine_etude || !$nationalite || !$email || !$niveau_initiation || !$motivation || !$ou_connu || !$phone || !$inviter_nom || !$inviter_phone || !$adresse || !$pswd || !$confirmPswd)
             {
                 Session::setFlash('error', 'Remplissez correctement le formulaire.');
                 $this->view('membre/integration',  $data);
+                return;
+            }
+            if (strlen($pswd) < 8) {
+                Session::setFlash('error', 'Le mot de passe doit contenir au moins 8 caractères.');
+                $this->view('membre/integration', $data);
+                return;
+            }
+            if ($pswd !== $confirmPswd) {
+                Session::setFlash('error', 'Les 2 mots de passe ne se correspondent pas.');
+                $this->view('membre/integration', $data);
                 return;
             }
 
@@ -205,13 +247,13 @@ class MembreController extends Controller
                 $this->view('membre/integration',  $data);
                 return;
             }
-            if(!str_contains($phone, '+'))
+            if(!preg_match('/^\+\d{7,15}$/', $phone))
             {
                 Session::setFlash('error', "Entrée un numéro de téléphone en commençant par l'indicatif de votre pays. Ex: +243");
                 $this->view('membre/integration', $data);
                 return;
             }
-            if(!str_contains($inviter_phone, '+'))
+            if(!preg_match('/^\+\d{7,15}$/', $inviter_phone))
             {
                 Session::setFlash('error', "Entrée le numéro de téléphone de l'invitant en commençant par l'indicatif. Ex: +243");
                 $this->view('membre/integration', $data);
@@ -248,6 +290,7 @@ class MembreController extends Controller
                 'inviter_nom'          => $inviter_nom,
                 'inviter_phone'        => $inviter_phone,
                 'adresse'              => $adresse,
+                'pswd'                 => password_hash($pswd, PASSWORD_ARGON2I),
                 'status'               => ARRAY_STATUS_MEMBER[1],
             ];
             
@@ -301,12 +344,35 @@ class MembreController extends Controller
                     $this->view('membre/integration', ['data' => $data]);
                     return;
                 }
+            } elseif (!empty($_SESSION['lobola_integration_temp_photo']['path']) && is_file($_SESSION['lobola_integration_temp_photo']['path'])) {
+                $tempPhoto = $_SESSION['lobola_integration_temp_photo'];
+                $extension = preg_replace('/[^a-z0-9]/i', '', (string) ($tempPhoto['extension'] ?? 'jpg'));
+                $pathDossier = $this->EnseignementModel->cheminDossierPdf($membreId, "avatar");
+                $nomFichier = $membreId . '.' . $extension;
+                $fichierPath = $pathDossier . "/" . $nomFichier;
+                $uploadPath = BASE_PATH . $fichierPath;
+
+                if (!is_dir($pathDossier) && !mkdir($pathDossier, 0777, true)) {
+                    Session::setFlash('error', "Une erreur est survenue. veuillez réessayez plutard.");
+                    $this->view('membre/integration', $data);
+                    return;
+                }
+
+                if (copy($tempPhoto['path'], $uploadPath)) {
+                    $dataAddMembre['member_id'] = $membreId;
+                    $dataAddMembre['path_profile'] = $fichierPath;
+                    $resultUpload = true;
+                }
             }
 
             if($resultUpload || !empty($_FILES['photo_file']['name']))
             {
                 if($this->MembreModel->insert($dataAddMembre))
                 {
+                    if (!empty($_SESSION['lobola_integration_temp_photo']['path']) && is_file($_SESSION['lobola_integration_temp_photo']['path'])) {
+                        @unlink($_SESSION['lobola_integration_temp_photo']['path']);
+                    }
+                    unset($_SESSION['lobola_integration_temp_photo']);
                     // Ne pas invalider le token après la première utilisation.
                     // Le lien d'invitation reste valide pendant sa durée d'expiration (7 jours).
 

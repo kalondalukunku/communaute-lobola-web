@@ -134,14 +134,23 @@
                     <p>Nous avons le plaisir de vous informer que votre processus d'intégration a été examiné et <strong>approuvé avec succès</strong> par notre équipe technique.</p>
                     
                     <!-- <p>Vous pouvez désormais accéder à l'ensemble des fonctionnalités et services liés à cette intégration en vous connectant à votre tableau de bord.</p> -->
-                     <div class="instruction-box">
-                        <strong>Étape obligatoire :</strong>
-                        <p style="margin-top: 8px; margin-bottom: 0;">Pour sécuriser votre progression et accéder aux contenus exclusifs, vous devez définir votre mot de passe personnel en cliquant sur le bouton ci-dessous.</p>
-                    </div>
-
-                    <div class="button-container">
-                        <a href="<?= $lien_activation ?>" class="button-primary">Définir mon mot de passe</a>
-                    </div>
+                    <?php if (!empty($passwordAlreadyDefined)): ?>
+                        <div class="instruction-box">
+                            <strong>Compte sécurisé :</strong>
+                            <p style="margin-top: 8px; margin-bottom: 0;">Vous avez déjà défini votre mot de passe. Votre compte est maintenant actif et vous pouvez vous connecter.</p>
+                        </div>
+                        <div class="button-container">
+                            <a href="<?= htmlspecialchars(rtrim(SITE_URL, '/') . '/login', ENT_QUOTES, 'UTF-8') ?>" class="button-primary">Se connecter</a>
+                        </div>
+                    <?php else: ?>
+                        <div class="instruction-box">
+                            <strong>Étape obligatoire :</strong>
+                            <p style="margin-top: 8px; margin-bottom: 0;">Pour sécuriser votre progression et accéder aux contenus exclusifs, vous devez définir votre mot de passe personnel en cliquant sur le bouton ci-dessous.</p>
+                        </div>
+                        <div class="button-container">
+                            <a href="<?= $lien_activation ?>" class="button-primary">Définir mon mot de passe</a>
+                        </div>
+                    <?php endif; ?>
 
                     <p style="font-size: 14px; margin-top: 20px;">
                         Besoin d'aide ? Notre support technique est à votre disposition pour vous accompagner dans vos premiers pas.

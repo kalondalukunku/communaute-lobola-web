@@ -1054,6 +1054,36 @@ class AdminController extends Controller
 
         if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cllil_membre_integration_approuve'])) 
         {
+            $passwordAlreadyDefined = !empty(trim((string) ($Membre->pswd ?? '')));
+
+            if ($passwordAlreadyDefined) {
+                if (!$this->MembreModel->update([
+                    'member_id' => $membreId,
+                    'status' => ARRAY_STATUS_MEMBER[2],
+                ], 'member_id')) {
+                    Session::setFlash('error', "Impossible d'activer le membre.");
+                    $this->view('admin/membre', $data);
+                    return;
+                }
+
+                $lien_activation = null;
+                ob_start();
+                include APP_PATH . 'templates/email/integration_active.php';
+                $messageBody = ob_get_clean();
+
+                if ($this->sendEmailModel->sendEmail(
+                    $Membre->email,
+                    'Intégration - ' . SITE_NAME,
+                    $messageBody
+                )) {
+                    Session::setFlash('success', 'Membre approuvé et activé avec succès.');
+                } else {
+                    Session::setFlash('success', 'Membre approuvé et activé avec succès. Le courriel de confirmation n’a pas pu être envoyé.');
+                }
+                Utils::redirect('../membres');
+                return;
+            }
+
             try {
                 $lien_activation = $this->createMemberActivationLink(
                     $membreId,
@@ -1066,6 +1096,7 @@ class AdminController extends Controller
                 return;
             }
 
+            $passwordAlreadyDefined = false;
             ob_start();
             include APP_PATH . 'templates/email/integration_active.php';
             $messageBody = ob_get_clean();

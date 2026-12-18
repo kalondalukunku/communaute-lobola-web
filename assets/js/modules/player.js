@@ -141,14 +141,16 @@ document.addEventListener("DOMContentLoaded", () => {
         const timeout = window.setTimeout(() => viewRequest?.abort(), 10000);
         fetch(
           `/enseignement/add_view/${data.es}?sr=${data.sr}&ssd=${data.ssd}`,
-          { signal: viewRequest.signal, headers: { "X-Requested-With": "XMLHttpRequest" } },
+          {
+            signal: viewRequest.signal,
+            headers: { "X-Requested-With": "XMLHttpRequest" },
+          },
         )
           .then((response) => {
-            if (!response.ok) console.warn("Erreur lors de l'ajout de la vue");
+            // if (!response.ok) console.warn("Erreur lors de l'ajout de la vue");
           })
           .catch((error) => {
             if (error.name !== "AbortError") {
-              console.error("Erreur réseau pour les statistiques:", error);
             }
           })
           .finally(() => {

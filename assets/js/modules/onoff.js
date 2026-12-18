@@ -35,8 +35,6 @@ function submitToggle(checkbox) {
         }
       } catch (parseError) {
         // C'EST ICI QUE VOUS VERREZ L'ERREUR PHP
-        console.error("Le serveur a renvoyé du HTML au lieu de JSON !");
-        console.error("Contenu reçu :", text);
 
         // On affiche une partie de l'erreur PHP pour aider au debug
         const debugMatch = text.match(/<b>(.*?)<\/b>/g);
@@ -52,7 +50,6 @@ function submitToggle(checkbox) {
       }
     })
     .catch((error) => {
-      console.error("Erreur de communication :", error);
       alert("Impossible de joindre le serveur.");
       checkbox.checked = !checkbox.checked;
     })
@@ -71,8 +68,6 @@ function submitToggle2(checkbox) {
   checkbox.disabled = true;
 
   const url = `/api/enseignement_state_view_2/${id}?ssd=${sessionId}`;
-
-  console.log(id, sessionId, url);
 
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), 10000);
@@ -102,8 +97,6 @@ function submitToggle2(checkbox) {
         }
       } catch (parseError) {
         // C'EST ICI QUE VOUS VERREZ L'ERREUR PHP
-        console.error("Le serveur a renvoyé du HTML au lieu de JSON !");
-        console.error("Contenu reçu :", text);
 
         // On affiche une partie de l'erreur PHP pour aider au debug
         const debugMatch = text.match(/<b>(.*?)<\/b>/g);
@@ -119,7 +112,6 @@ function submitToggle2(checkbox) {
       }
     })
     .catch((error) => {
-      console.error("Erreur de communication :", error);
       alert("Impossible de joindre le serveur.");
       checkbox.checked = !checkbox.checked;
     })
@@ -137,7 +129,10 @@ function refreshCards() {
     refreshCards.controller.abort();
   }
   refreshCards.controller = new AbortController();
-  const timeout = window.setTimeout(() => refreshCards.controller.abort(), 10000);
+  const timeout = window.setTimeout(
+    () => refreshCards.controller.abort(),
+    10000,
+  );
 
   cardsContainer.style.opacity = "0.5"; // Feedback visuel
 
@@ -158,7 +153,6 @@ function refreshCards() {
     })
     .catch((err) => {
       if (err.name !== "AbortError") {
-        console.error("Erreur lors du rafraîchissement :", err);
       }
       cardsContainer.style.opacity = "1";
     })
